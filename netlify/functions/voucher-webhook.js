@@ -940,7 +940,7 @@ exports.handler = async (event) => {
       code:             t.code,
       type:             voucherType,
       label,
-      amount,
+      amount:           (parseFloat(amount) / qty).toFixed(2), // per-ticket price (payment total / qty)
       buyer_name:       buyerName,
       buyer_email:      buyerEmail,
       recipient_name:   recipientName,
