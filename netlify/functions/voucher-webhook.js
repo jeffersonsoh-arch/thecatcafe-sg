@@ -762,70 +762,63 @@ async function saveVouchers(newVouchers) {
     return { saved: true, local: true };
   }
   
-  const current = await new Promise((resolve) => {
-    const options = {
+  // Talk to the GitHub contents API. Resolves {status, json} for any HTTP response.
+  const ghRequest = (method, apiPath, bodyStr) => new Promise((resolve, reject) => {
+    const req = https.request({
       hostname: "api.github.com",
-      path: `/repos/${GITHUB_REPO}/contents/content/vouchers.json?ref=${GITHUB_BRANCH}`,
-      headers: {
-        "Authorization": `token ${GITHUB_TOKEN}`,
-        "User-Agent": "catcafe-cms",
-        "Accept": "application/vnd.github.v3+json"
-      }
-    };
-    https.get(options, (res) => {
-      let data = "";
-      res.on("data", c => data += c);
-      res.on("end", () => {
-        try {
-          const parsed = JSON.parse(data);
-          const content = Buffer.from(parsed.content, "base64").toString("utf8");
-          resolve({ sha: parsed.sha, vouchers: JSON.parse(content) });
-        } catch(e) {
-          console.log("vouchers.json not found or empty, starting fresh");
-          resolve({ sha: null, vouchers: [] });
-        }
-      });
-    }).on("error", () => resolve({ sha: null, vouchers: [] }));
-  });
-
-  const mergedGitHub = [...current.vouchers, ...newVouchers];
-  const base64Content = Buffer.from(JSON.stringify(mergedGitHub, null, 2)).toString("base64");
-  const summary = newVouchers.map(v => v.code).join(", ");
-  const body = JSON.stringify({
-    message: `New voucher${newVouchers.length > 1 ? "s" : ""}: ${summary}`,
-    content: base64Content,
-    branch: GITHUB_BRANCH,
-    ...(current.sha ? { sha: current.sha } : {})
-  });
-
-  return new Promise((resolve, reject) => {
-    const options = {
-      hostname: "api.github.com",
-      path: `/repos/${GITHUB_REPO}/contents/content/vouchers.json`,
-      method: "PUT",
+      path: apiPath,
+      method,
       headers: {
         "Authorization": `token ${GITHUB_TOKEN}`,
         "User-Agent": "catcafe-cms",
         "Accept": "application/vnd.github.v3+json",
-        "Content-Type": "application/json",
-        "Content-Length": Buffer.byteLength(body)
+        ...(bodyStr ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(bodyStr) } : {})
       }
-    };
-    const req = https.request(options, (res) => {
+    }, (res) => {
       let data = "";
       res.on("data", c => data += c);
       res.on("end", () => {
-        console.log("GitHub save status:", res.statusCode);
-        resolve(JSON.parse(data));
+        let json = {};
+        try { json = JSON.parse(data); } catch(e) { json = { raw: data }; }
+        resolve({ status: res.statusCode, json });
       });
     });
-    req.on("error", (e) => {
-      console.error("GitHub save error:", e.message);
-      reject(e);
-    });
-    req.write(body);
+    req.on("error", reject);
+    if (bodyStr) req.write(bodyStr);
     req.end();
   });
+
+  const summary = newVouchers.map(v => v.code).join(", ");
+  let lastErr = "unknown error";
+
+  // Re-read the file's latest sha on every attempt so a concurrent write (409/422) can be retried.
+  // Any non-2xx response is an error: previously a bad token / stale sha was silently treated as success.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const get = await ghRequest("GET", `/repos/${GITHUB_REPO}/contents/content/vouchers.json?ref=${GITHUB_BRANCH}`);
+    let sha = null, existing = [];
+    if (get.status === 200) {
+      sha = get.json.sha;
+      existing = JSON.parse(Buffer.from(get.json.content, "base64").toString("utf8"));
+    } else if (get.status !== 404) {
+      // Never overwrite the file with a fresh list when we could not read it.
+      lastErr = `GitHub read failed (${get.status}): ${get.json.message || JSON.stringify(get.json)}`;
+      console.error(`Attempt ${attempt}:`, lastErr);
+      continue;
+    }
+
+    const body = JSON.stringify({
+      message: `New voucher${newVouchers.length > 1 ? "s" : ""}: ${summary}`,
+      content: Buffer.from(JSON.stringify([...existing, ...newVouchers], null, 2)).toString("base64"),
+      branch: GITHUB_BRANCH,
+      ...(sha ? { sha } : {})
+    });
+    const put = await ghRequest("PUT", `/repos/${GITHUB_REPO}/contents/content/vouchers.json`, body);
+    console.log(`GitHub save status (attempt ${attempt}):`, put.status);
+    if (put.status === 200 || put.status === 201) return put.json;
+    lastErr = `GitHub write failed (${put.status}): ${put.json.message || JSON.stringify(put.json)}`;
+    console.error(`Attempt ${attempt}:`, lastErr);
+  }
+  throw new Error(lastErr);
 }
 
 exports.handler = async (event) => {
@@ -960,12 +953,14 @@ exports.handler = async (event) => {
       payment_id:       params.payment_request_id || ref
     }));
 
+    let saveError = null;
     try {
       await saveVouchers(voucherRecords);
       console.log(`${qty} voucher record(s) saved to GitHub`);
     } catch(saveErr) {
+      saveError = saveErr.message;
       console.error("Failed to save vouchers to GitHub:", saveErr.message);
-      // Continue with email sending even if GitHub save fails
+      // Continue with email sending even if GitHub save fails; the cafe is alerted below
     }
 
     // 3. Send customer email with PDF attachments (no inline QR codes as they don't render in emails)
@@ -1035,8 +1030,8 @@ exports.handler = async (event) => {
       const codeList = tickets.map((t, i) => `<br>&nbsp;&nbsp;&nbsp;${i + 1}. ${t.code}`).join("");
       await sendEmail(
         FROM_EMAIL,
-        `New voucher${qty > 1 ? "s" : ""} sold: ${qty}x ${label}`,
-        `<p>
+        `${saveError ? "[NOT SAVED] " : ""}New voucher${qty > 1 ? "s" : ""} sold: ${qty}x ${label}`,
+        `${saveError ? `<p style="color:#b00020;"><strong>&#9888; ACTION NEEDED:</strong> these vouchers were emailed to the customer but could NOT be saved to the admin database (${saveError}). They will not be found in admin until added manually. Check GITHUB_TOKEN in Netlify.</p>` : ""}<p>
           <strong>Type:</strong> ${label} (x${qty})<br>
           <strong>Amount (internal):</strong> S$${amount}<br>
           <strong>Codes:</strong>${codeList}<br>
