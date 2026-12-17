@@ -194,12 +194,6 @@ label{display:block;font-size:12px;font-weight:600;color:var(--text-2);margin-bo
     <nav class="sidebar">
       <div class="sidebar-section">Content</div>
       <div class="nav-item active" onclick="nav('dashboard',this)"><span class="nav-icon">📊</span>Dashboard</div>
-      <div class="nav-item" onclick="nav('cats',this)"><span class="nav-icon">🐱</span>Cats</div>
-      <div class="nav-item" onclick="nav('menu',this)"><span class="nav-icon">🍽️</span>Menu</div>
-      <div class="nav-item" onclick="nav('hours',this)"><span class="nav-icon">🕐</span>Hours</div>
-      <div class="nav-item" onclick="nav('pricing',this)"><span class="nav-icon">💰</span>Pricing</div>
-      <div class="nav-item" onclick="nav('info',this)"><span class="nav-icon">📍</span>Cafe info</div>
-      <div class="nav-item" onclick="nav('images',this)"><span class="nav-icon">🖼️</span>Images</div>
       <div class="nav-item" onclick="nav('vouchers',this);loadVouchers()"><span class="nav-icon">🎁</span>Vouchers</div>
     </nav>
 
@@ -222,124 +216,10 @@ label{display:block;font-size:12px;font-weight:600;color:var(--text-2);margin-bo
           <div class="card-title">Quick actions</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn-sm btn-primary" onclick="openIssueVoucherModal()">+ Issue voucher</button>
-            <button class="btn-sm btn-indigo" onclick="nav('cats',document.querySelector('[onclick*=cats]'))">Manage cats</button>
-            <button class="btn-sm btn-indigo" onclick="nav('menu',document.querySelector('[onclick*=menu]'))">Manage menu</button>
             <button class="btn-sm btn-indigo" onclick="window.open('/','_blank')">View live site ↗</button>
           </div>
         </div>
       </div>
-
-      <!-- CATS -->
-      <div class="panel" id="panel-cats">
-        <div class="panel-header">
-          <div><div class="panel-title">Cats</div><div class="panel-sub">Manage cat profiles shown on the website.</div></div>
-          <div class="panel-actions"><button class="btn-sm btn-primary" onclick="openCatModal()">+ Add cat</button></div>
-        </div>
-        <div class="save-banner" id="cats-banner">
-          <span>You have unsaved changes.</span>
-          <button class="btn-sm btn-primary" onclick="saveCats()">Save &amp; publish</button>
-        </div>
-        <div class="item-list" id="cats-list"></div>
-      </div>
-
-      <!-- MENU -->
-      <div class="panel" id="panel-menu">
-        <div class="panel-header">
-          <div><div class="panel-title">Menu</div><div class="panel-sub">Add, edit or remove menu items.</div></div>
-          <div class="panel-actions">
-            <select id="menu-cat-filter" onchange="renderMenuList()" style="width:auto;padding:6px 10px;font-size:12px;">
-              <option value="all">All categories</option>
-              <option value="topup">Top Up</option>
-              <option value="coffee">Coffee</option>
-              <option value="drinks">Drinks</option>
-              <option value="mains">Mains</option>
-              <option value="desserts">Desserts</option>
-            </select>
-            <button class="btn-sm btn-primary" onclick="openMenuModal()">+ Add item</button>
-          </div>
-        </div>
-        <div class="save-banner" id="menu-banner">
-          <span>You have unsaved changes.</span>
-          <button class="btn-sm btn-primary" onclick="saveMenu()">Save &amp; publish</button>
-        </div>
-        <div class="item-list" id="menu-list"></div>
-      </div>
-
-      <!-- HOURS -->
-      <div class="panel" id="panel-hours">
-        <div class="panel-header">
-          <div><div class="panel-title">Opening hours</div><div class="panel-sub">Set opening and closing times for each day.</div></div>
-          <div class="panel-actions"><button class="btn-sm btn-primary" onclick="saveHours()">Save &amp; publish</button></div>
-        </div>
-        <div class="card"><table class="hours-table" id="hours-table"></table></div>
-      </div>
-
-      <!-- PRICING -->
-      <div class="panel" id="panel-pricing">
-        <div class="panel-header">
-          <div><div class="panel-title">Pricing</div><div class="panel-sub">Update entry prices and tiers.</div></div>
-          <div class="panel-actions">
-            <button class="btn-sm btn-secondary" onclick="addPricingRow()">+ Add row</button>
-            <button class="btn-sm btn-primary" onclick="savePricing()">Save &amp; publish</button>
-          </div>
-        </div>
-        <div class="card" id="pricing-rows"></div>
-      </div>
-
-      <!-- INFO -->
-      <div class="panel" id="panel-info">
-        <div class="panel-header">
-          <div><div class="panel-title">Cafe info</div><div class="panel-sub">Update contact details and social links.</div></div>
-          <div class="panel-actions"><button class="btn-sm btn-primary" onclick="saveInfo()">Save &amp; publish</button></div>
-        </div>
-        <div class="card" id="info-form"></div>
-      </div>
-
-      <!-- IMAGES -->
-      <div class="panel" id="panel-images">
-        <div class="panel-header">
-          <div><div class="panel-title">Images</div><div class="panel-sub">Upload photos for cats, art jamming, events and location directions.</div></div>
-        </div>
-        <div class="card">
-          <div class="card-title">Upload image</div>
-          <div class="fg2" style="margin-bottom:14px;">
-            <div class="field">
-              <label>Folder</label>
-              <select id="upload-folder">
-                <option value="cats">Cats (images/cats/)</option>
-                <option value="artjam">Art jamming (images/artjam/)</option>
-                <option value="events">Events (images/events/)</option>
-                <option value="location">Location / directions (images/location/)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Filename (e.g. mochi.jpg)</label>
-              <input type="text" id="upload-filename" placeholder="e.g. mochi.jpg">
-            </div>
-          </div>
-          <div class="img-upload-area" id="upload-area" onclick="document.getElementById('file-input').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleDrop(event)">
-            <div style="font-size:24px;margin-bottom:8px;">📁</div>
-            <div style="font-size:13px;color:var(--text-2);">Click to browse or drag &amp; drop an image</div>
-            <div style="font-size:11px;color:var(--text-3);margin-top:4px;">JPG, PNG, WebP supported</div>
-            <img class="img-preview" id="upload-preview">
-          </div>
-          <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleFileSelect(event)">
-          <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
-            <button class="btn-sm btn-primary" onclick="uploadImage()">Upload to GitHub</button>
-            <span id="upload-status" style="font-size:12px;color:var(--text-3);"></span>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-title">Filename guide</div>
-          <div style="font-size:13px;color:var(--text-2);line-height:2;">
-            <strong>Cats:</strong> missy.jpg, jimmy.jpg, tommy.jpg, oreo.jpg, marshmellow.jpg, marmite.jpg, bobo.jpg, mochi.jpg, sushi.jpg, miso.jpg, shoyu.jpg, momo.jpg, toby.jpg<br>
-            <strong>Art jamming:</strong> artjam1.jpg, artjam2.jpg, artjam3.jpg<br>
-            <strong>Events:</strong> birthday.jpg, teambonding.jpg, kidsparty.jpg, privatehire.jpg<br>
-            <strong>Location / directions:</strong> direction1.jpg, direction2.jpg, direction3.jpg
-          </div>
-        </div>
-      </div>
-
 
       <!-- VOUCHERS -->
       <div class="panel" id="panel-vouchers">
@@ -643,24 +523,7 @@ var uploadFileData = null;
 
 /* ════════ LOAD ALL ════════ */
 async function loadAll() {
-  try {
-    const [cats, menu, settings] = await Promise.all([
-      fetchContent("cats"),
-      fetchContent("menu"),
-      fetchContent("settings")
-    ]);
-    DATA.cats = cats;
-    DATA.menu = menu;
-    DATA.settings = settings;
-    renderDash();
-    renderCatsList();
-    renderMenuList();
-    renderHours();
-    renderPricing();
-    renderInfo();
-  } catch(e) {
-    toast("Failed to load content: " + e.message, "error");
-  }
+  renderDash();
 }
 
 async function fetchContent(type) {
